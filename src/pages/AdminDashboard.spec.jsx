@@ -138,4 +138,43 @@ describe('AdminDashboard - Control de Roles y CRUD', () => {
     fireEvent.click(screen.getByRole('button', { name: /Reportes/i }));
     expect(screen.getByText('Reportes de Ventas e Inventario')).toBeInTheDocument();
   });
+
+  it('permite editar producto en oferta, ver usuarios y manejar errores de API', async () => {
+    catalogoApi.guardarProductoAPI.mockRejectedValueOnce(new Error('Error al guardar'));
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    render(
+      <AdminDashboard
+        productos={productosMock}
+        setProductos={vi.fn()}
+        usuarios={[{ nombre: 'Ana Soto', email: 'ana@correo.cl', rol: 'cliente', telefono: '912345678', direccion: 'Av. 123' }]}
+        ordenes={ordenesMock}
+        usuarioActual={{ nombre: 'Admin', rol: 'admin' }}
+      />
+    );
+
+    // Ir a pestaña Usuarios
+    fireEvent.click(screen.getByRole('button', { name: /Usuarios \(1\)/i }));
+    expect(screen.getByText('ana@correo.cl')).toBeInTheDocument();
+
+    // Ir a pestaña Productos y abrir Editar
+    fireEvent.click(screen.getByRole('button', { name: /Productos \(2\)/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Editar/i })[0]);
+
+    // Marcar oferta y probar cálculo de descuento
+    fireEvent.click(screen.getByLabelText(/Marcar como Producto en Oferta/i));
+    fireEvent.change(screen.getByPlaceholderText('Precio antes de la oferta'), { target: { value: '10000' } });
+
+    // Guardar y verificar manejo de error
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar Cambios' }));
+    expect(await screen.findByText('Error al guardar')).toBeInTheDocument();
+
+    // Cerrar modal con Cancelar
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByText('Editar Producto')).not.toBeInTheDocument();
+
+    alertSpy.mockRestore();
+    confirmSpy.mockRestore();
+  });
 });

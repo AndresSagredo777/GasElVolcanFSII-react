@@ -91,4 +91,35 @@ describe('Carrito', () => {
       expect(screen.getByText('Pantalla Pago Exitoso')).toBeInTheDocument();
     });
   });
+
+  it('redirige a login si intenta confirmar pedido sin sesión activa', () => {
+    renderCarrito({ usuarioActual: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Pagar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar pedido/i }));
+    expect(screen.getByText('Pantalla Login')).toBeInTheDocument();
+  });
+
+  it('permite cambiar cantidad, cancelar modal y mostrar error si crearPedido falla', async () => {
+    const cambiarCantidad = vi.fn();
+    const crearPedido = vi.fn(async () => {
+      throw new Error('Sin stock suficiente');
+    });
+
+    renderCarrito({
+      usuarioActual: { nombre: 'Ana', direccion: 'Av. Central 123', telefono: '912345678' },
+      cambiarCantidad,
+      crearPedido,
+    });
+
+    const inputCant = screen.getByRole('spinbutton');
+    fireEvent.change(inputCant, { target: { value: '3' } });
+    expect(cambiarCantidad).toHaveBeenCalledWith(1, '3');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Pagar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar pedido/i }));
+    expect(await screen.findByText('Sin stock suficiente')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByText('Confirmación de Despacho')).not.toBeInTheDocument();
+  });
 });

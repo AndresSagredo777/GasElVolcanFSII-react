@@ -96,6 +96,19 @@ describe('Suite de 10 Pruebas Unitarias - Gas El Volcan', () => {
     });
   });
 
+  // PRUEBA 6b: Manejo de error al enviar el formulario de Contacto
+  it('6b. Debe mostrar error si falla el envío del formulario de Contacto', async () => {
+    formularioApi.enviarFormularioAPI.mockRejectedValueOnce(new Error('Error de red'));
+    renderConRouter(<Contacto />);
+
+    fireEvent.change(screen.getByPlaceholderText('Juan Pérez'), { target: { value: 'Pedro Soto' } });
+    fireEvent.change(screen.getByPlaceholderText('correo@ejemplo.cl'), { target: { value: 'pedro@correo.cl' } });
+    fireEvent.change(screen.getByPlaceholderText('Escribe tu mensaje aquí...'), { target: { value: 'Hola' } });
+    fireEvent.click(screen.getByRole('button', { name: /Enviar Mensaje/i }));
+
+    expect(await screen.findByText(/Error de red/i)).toBeTruthy();
+  });
+
   // PRUEBA 7: Verificación de Propiedades (Props) en Usuario Logueado
   it('7. Debe mostrar el nombre del usuario cuando hay una sesión activa', () => {
     const usuarioMock = { nombre: 'Carlos Silva', email: 'carlos@test.cl' };
