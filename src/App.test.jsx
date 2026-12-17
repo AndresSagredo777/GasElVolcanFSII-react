@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 
@@ -8,6 +8,11 @@ import Login from './pages/Login';
 import Contacto from './pages/Contacto';
 import { productos } from './data/productos';
 import { crearProducto } from './utils/funcionesProductos';
+import * as formularioApi from './services/formularioApi';
+
+vi.mock('./services/formularioApi', () => ({
+  enviarFormularioAPI: vi.fn(),
+}));
 
 const renderConRouter = (componente) => {
   return render(<BrowserRouter>{componente}</BrowserRouter>);
@@ -69,19 +74,26 @@ describe('Suite de 10 Pruebas Unitarias - Gas El Volcan', () => {
   });
 
   // PRUEBA 6: Simulación de Evento de Envío en Formulario
-  it('6. Debe aclarar que el formulario de Contacto aún no envía mensajes', () => {
+  it('6. Debe enviar el formulario de Contacto a la API y mostrar confirmación', async () => {
+    formularioApi.enviarFormularioAPI.mockResolvedValueOnce({ id: 1 });
     renderConRouter(<Contacto />);
     const inputNombre = screen.getByPlaceholderText('Juan Pérez');
     const inputEmail = screen.getByPlaceholderText('correo@ejemplo.cl');
     const inputMensaje = screen.getByPlaceholderText('Escribe tu mensaje aquí...');
-    const botonEnviar = screen.getByRole('button', { name: /Validar Formulario/i });
+    const botonEnviar = screen.getByRole('button', { name: /Enviar Mensaje/i });
 
     fireEvent.change(inputNombre, { target: { value: 'Pedro Soto' } });
     fireEvent.change(inputEmail, { target: { value: 'pedro@correo.cl' } });
     fireEvent.change(inputMensaje, { target: { value: 'Necesito una cotización de 5 cilindros.' } });
     fireEvent.click(botonEnviar);
 
-    expect(screen.getByText(/el mensaje no se envió/i)).toBeTruthy();
+    expect(await screen.findByText(/Mensaje enviado con éxito/i)).toBeTruthy();
+    expect(formularioApi.enviarFormularioAPI).toHaveBeenCalledWith({
+      nombre: 'Pedro Soto',
+      email: 'pedro@correo.cl',
+      asunto: '',
+      mensaje: 'Necesito una cotización de 5 cilindros.',
+    });
   });
 
   // PRUEBA 7: Verificación de Propiedades (Props) en Usuario Logueado

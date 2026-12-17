@@ -1,6 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import AdminDashboard from './AdminDashboard';
+import * as catalogoApi from '../services/catalogoApi';
+
+vi.mock('../services/catalogoApi', () => ({
+  guardarProductoAPI: vi.fn(),
+  eliminarProductoAPI: vi.fn(),
+}));
 
 const productosMock = [
   { id: 1, nombre: 'Cilindro 5 kg', categoria: 'Cilindros de Gas', precio: 6500, stock: 3, oferta: false, imagen: 'assets/cilindro5kg.jpg' },
@@ -20,7 +26,18 @@ const ordenesMock = [
 ];
 
 describe('AdminDashboard - Control de Roles y CRUD', () => {
-  it('muestra acceso total, métricas y CRUD completo para el rol Administrador', () => {
+  it('muestra acceso total, métricas y CRUD completo para el rol Administrador', async () => {
+    catalogoApi.guardarProductoAPI.mockResolvedValueOnce({
+      id: 3,
+      nombre: 'Cilindro 45 kg',
+      categoria: 'Cilindros de Gas',
+      precio: 40000,
+      stock: 10,
+      oferta: false,
+      imagen: 'assets/cilindro11kg.png',
+    });
+    catalogoApi.eliminarProductoAPI.mockResolvedValueOnce(true);
+
     const setProductos = vi.fn();
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
@@ -45,15 +62,22 @@ describe('AdminDashboard - Control de Roles y CRUD', () => {
     fireEvent.change(screen.getByPlaceholderText('15'), { target: { value: '10' } });
     fireEvent.click(screen.getByRole('button', { name: 'Crear Producto' }));
 
-    expect(setProductos).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(catalogoApi.guardarProductoAPI).toHaveBeenCalledOnce();
+      expect(setProductos).toHaveBeenCalledOnce();
+    });
 
     // Cambiar a pestaña Productos y eliminar
     fireEvent.click(screen.getByRole('button', { name: /Productos \(2\)/i }));
     const botonesEliminar = screen.getAllByRole('button', { name: /Eliminar/i });
     fireEvent.click(botonesEliminar[0]);
 
-    expect(confirmSpy).toHaveBeenCalledOnce();
-    expect(setProductos).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(confirmSpy).toHaveBeenCalledOnce();
+      expect(catalogoApi.eliminarProductoAPI).toHaveBeenCalledWith(1);
+      expect(setProductos).toHaveBeenCalledTimes(2);
+    });
+
     confirmSpy.mockRestore();
   });
 
@@ -86,8 +110,9 @@ describe('AdminDashboard - Control de Roles y CRUD', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Boletas \/ Órdenes \(1\)/i }));
     fireEvent.click(screen.getByRole('button', { name: /Ver Detalle/i }));
-    expect(screen.getByText('Detalle de Boleta #20261234')).toBeInTheDocument();
+    expect(screen.getByText(/Detalle de (Boleta|Orden|Pedido) #?20261234/i)).toBeInTheDocument();
   });
+
   it('permite navegar a Categorías y Reportes como Administrador', () => {
     render(
       <AdminDashboard

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import Carrito from './Carrito';
@@ -24,13 +24,13 @@ function renderCarrito(props = {}) {
               cambiarCantidad={vi.fn()}
               eliminarDelCarrito={vi.fn()}
               vaciarCarrito={vi.fn()}
-              descontarStock={vi.fn()}
-              totalPedido={24000}
+              crearPedido={vi.fn(async () => ({ numero: '#20269999' }))}
               {...props}
             />
           }
         />
         <Route path="/pago-exitoso" element={<div>Pantalla Pago Exitoso</div>} />
+        <Route path="/login" element={<div>Pantalla Login</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -48,26 +48,25 @@ describe('Carrito', () => {
     renderCarrito({ eliminarDelCarrito });
 
     expect(screen.getByText('Cilindro GLP 11 kg')).toBeInTheDocument();
-    expect(screen.getByText('$24.000')).toBeInTheDocument();
+    expect(screen.getAllByText('$22.000').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: '✕' }));
     expect(eliminarDelCarrito).toHaveBeenCalledWith(1);
   });
 
   it('valida campos obligatorios en el modal de despacho', () => {
-    renderCarrito();
+    renderCarrito({ usuarioActual: { nombre: '', direccion: '', telefono: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Pagar' }));
-    fireEvent.click(screen.getByRole('button', { name: /Confirmar Pedido/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar pedido/i }));
 
     expect(screen.getByText('Ingresa un nombre completo válido.')).toBeInTheDocument();
     expect(screen.getByText('Ingresa una dirección con número.')).toBeInTheDocument();
     expect(screen.getByText('Teléfono inválido (ej: 912345678).')).toBeInTheDocument();
   });
 
-  it('autocompleta datos de sesión y registra la orden al confirmar compra', () => {
+  it('autocompleta datos de sesión y registra la orden al confirmar compra', async () => {
     const vaciarCarrito = vi.fn();
-    const descontarStock = vi.fn();
-    const registrarOrden = vi.fn(() => ({ numero: '#20269999' }));
+    const crearPedido = vi.fn(async () => ({ numero: '#20269999' }));
 
     renderCarrito({
       usuarioActual: {
@@ -76,8 +75,7 @@ describe('Carrito', () => {
         telefono: '987654321',
       },
       vaciarCarrito,
-      descontarStock,
-      registrarOrden,
+      crearPedido,
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Pagar' }));
@@ -85,11 +83,12 @@ describe('Carrito', () => {
     expect(screen.getByPlaceholderText('Ej: Juan Pérez')).toHaveValue('Carlos Pérez');
     expect(screen.getByPlaceholderText('Ej: Av. Concha y Toro 1234')).toHaveValue('Av. Concha y Toro 450');
 
-    fireEvent.click(screen.getByRole('button', { name: /Confirmar Pedido/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar pedido/i }));
 
-    expect(registrarOrden).toHaveBeenCalledOnce();
-    expect(descontarStock).toHaveBeenCalledOnce();
-    expect(vaciarCarrito).toHaveBeenCalledOnce();
-    expect(screen.getByText('Pantalla Pago Exitoso')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(crearPedido).toHaveBeenCalledOnce();
+      expect(vaciarCarrito).toHaveBeenCalledOnce();
+      expect(screen.getByText('Pantalla Pago Exitoso')).toBeInTheDocument();
+    });
   });
 });
