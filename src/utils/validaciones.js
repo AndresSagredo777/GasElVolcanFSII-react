@@ -23,8 +23,8 @@ export function validarRegistro(formulario) {
   if (!esEmailValido(formulario.email)) {
     return "Ingresa un correo electrónico válido.";
   }
-  if (formulario.password.length < 6) {
-    return "La contraseña debe tener al menos 6 caracteres.";
+  if (formulario.password.length < 8) {
+    return "La contraseña debe tener al menos 8 caracteres.";
   }
   if (formulario.password !== formulario.confirmarPassword) {
     return "Las contraseñas no coinciden.";

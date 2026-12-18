@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 
@@ -69,19 +69,21 @@ describe('Suite de 10 Pruebas Unitarias - Gas El Volcan', () => {
   });
 
   // PRUEBA 6: Simulación de Evento de Envío en Formulario
-  it('6. Debe aclarar que el formulario de Contacto aún no envía mensajes', () => {
-    renderConRouter(<Contacto />);
+  it('6. Debe enviar el mensaje de contacto al backend', async () => {
+    const enviarMensaje = vi.fn(async () => ({}));
+    renderConRouter(<Contacto enviarMensaje={enviarMensaje} />);
     const inputNombre = screen.getByPlaceholderText('Juan Pérez');
     const inputEmail = screen.getByPlaceholderText('correo@ejemplo.cl');
     const inputMensaje = screen.getByPlaceholderText('Escribe tu mensaje aquí...');
-    const botonEnviar = screen.getByRole('button', { name: /Validar Formulario/i });
+    const botonEnviar = screen.getByRole('button', { name: /Enviar Mensaje/i });
 
     fireEvent.change(inputNombre, { target: { value: 'Pedro Soto' } });
     fireEvent.change(inputEmail, { target: { value: 'pedro@correo.cl' } });
     fireEvent.change(inputMensaje, { target: { value: 'Necesito una cotización de 5 cilindros.' } });
     fireEvent.click(botonEnviar);
 
-    expect(screen.getByText(/el mensaje no se envió/i)).toBeTruthy();
+    expect(await screen.findByText(/Mensaje enviado correctamente/i)).toBeTruthy();
+    expect(enviarMensaje).toHaveBeenCalledOnce();
   });
 
   // PRUEBA 7: Verificación de Propiedades (Props) en Usuario Logueado

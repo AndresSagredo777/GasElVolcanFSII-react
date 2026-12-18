@@ -24,7 +24,7 @@ function Carrito({
     direccion: usuarioActual?.direccion || '',
     comuna: 'Puente Alto',
     telefono: usuarioActual?.telefono || '',
-    metodoPago: 'efectivo',
+    metodoPago: 'EFECTIVO',
   });
 
   const [errores, setErrores] = useState({});
@@ -67,7 +67,7 @@ function Carrito({
 
     setEnviandoPedido(true);
     try {
-      const pedido = await crearPedido({
+      const resultado = await crearPedido({
         nombreDestinatario: datosEnvio.nombre.trim(),
         telefono: datosEnvio.telefono.trim(),
         direccion: [datosEnvio.direccion.trim(), datosEnvio.comuna.trim()].filter(Boolean).join(', '),
@@ -75,10 +75,17 @@ function Carrito({
           productoId: Number(item.id),
           cantidad: Number(item.cantidad),
         })),
-      });
+      }, datosEnvio.metodoPago);
+      const pedido = resultado?.pedido || resultado;
+      const pago = resultado?.pago || null;
       vaciarCarrito();
-      navigate('/pago-exitoso', { state: { pedido } });
+      navigate('/pago-exitoso', { state: { pedido, pago } });
     } catch (error) {
+      if (error.pedido) {
+        vaciarCarrito();
+        navigate('/pago-error', { state: { pedido: error.pedido, mensaje: error.message } });
+        return;
+      }
       setErrorPedido(error.message || 'No se pudo registrar el pedido.');
     } finally {
       setEnviandoPedido(false);
@@ -155,7 +162,7 @@ function Carrito({
             <span>{formatearPrecio(subtotal)}</span>
           </div>
 
-          <p style={{ fontSize: '0.88rem', color: '#64748b' }}>El total corresponde a los productos; el despacho y el pago no se procesan en esta aplicación.</p>
+          <p style={{ fontSize: '0.88rem', color: '#64748b' }}>El total corresponde a los productos y el pago se registra al confirmar el pedido.</p>
 <div className="fila-resumen total">
             <span>Total:</span>
             <span>{formatearPrecio(total)}</span>
@@ -227,8 +234,20 @@ function Carrito({
 
               <fieldset className="seccion-form">
                 <legend>Pago</legend>
-                <p style={{ margin: 0, color: '#64748b' }}>
-                  Este paso registra el pedido. El pago se coordina fuera de la aplicación.
+                <label>Método de Pago:</label>
+                <select
+                  name="metodoPago"
+                  value={datosEnvio.metodoPago}
+                  onChange={handleInputChange}
+                  style={{ width: '100%', padding: '0.7rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                >
+                  <option value="EFECTIVO">Efectivo (pago al recibir)</option>
+                  <option value="DEBITO">Débito</option>
+                  <option value="CREDITO">Crédito</option>
+                  <option value="TRANSFERENCIA">Transferencia</option>
+                </select>
+                <p style={{ margin: '0.5rem 0 0 0', color: '#64748b' }}>
+                  Débito, crédito y transferencia se aprueban automáticamente. El efectivo queda pendiente de confirmación.
                 </p>
               </fieldset>
 

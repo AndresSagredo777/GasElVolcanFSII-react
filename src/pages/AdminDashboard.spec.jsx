@@ -1,6 +1,28 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import AdminDashboard from './AdminDashboard';
+
+vi.mock('../services/catalogoApi', () => ({
+  guardarProductoAPI: vi.fn(async (producto, id) => ({ id: id || 99, ...producto })),
+  eliminarProductoAPI: vi.fn(async () => {}),
+}));
+
+vi.mock('../services/usuariosApi', () => ({
+  actualizarRolUsuarioAPI: vi.fn(),
+  eliminarUsuarioAPI: vi.fn(),
+}));
+
+vi.mock('../services/pagoApi', () => ({
+  listarTodosPagosAPI: vi.fn(async () => []),
+  confirmarPagoAPI: vi.fn(),
+  reembolsarPagoAPI: vi.fn(),
+}));
+
+vi.mock('../services/formularioApi', () => ({
+  listarMensajesAPI: vi.fn(async () => []),
+  marcarMensajeLeidoAPI: vi.fn(),
+  eliminarMensajeAPI: vi.fn(),
+}));
 
 const productosMock = [
   { id: 1, nombre: 'Cilindro 5 kg', categoria: 'Cilindros de Gas', precio: 6500, stock: 3, oferta: false, imagen: 'assets/cilindro5kg.jpg' },
@@ -20,7 +42,7 @@ const ordenesMock = [
 ];
 
 describe('AdminDashboard - Control de Roles y CRUD', () => {
-  it('muestra acceso total, métricas y CRUD completo para el rol Administrador', () => {
+  it('muestra acceso total, métricas y CRUD completo para el rol Administrador', async () => {
     const setProductos = vi.fn();
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
@@ -45,7 +67,9 @@ describe('AdminDashboard - Control de Roles y CRUD', () => {
     fireEvent.change(screen.getByPlaceholderText('15'), { target: { value: '10' } });
     fireEvent.click(screen.getByRole('button', { name: 'Crear Producto' }));
 
-    expect(setProductos).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(setProductos).toHaveBeenCalledOnce();
+    });
 
     // Cambiar a pestaña Productos y eliminar
     fireEvent.click(screen.getByRole('button', { name: /Productos \(2\)/i }));
@@ -53,7 +77,9 @@ describe('AdminDashboard - Control de Roles y CRUD', () => {
     fireEvent.click(botonesEliminar[0]);
 
     expect(confirmSpy).toHaveBeenCalledOnce();
-    expect(setProductos).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(setProductos).toHaveBeenCalledTimes(2);
+    });
     confirmSpy.mockRestore();
   });
 
@@ -86,7 +112,7 @@ describe('AdminDashboard - Control de Roles y CRUD', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Boletas \/ Órdenes \(1\)/i }));
     fireEvent.click(screen.getByRole('button', { name: /Ver Detalle/i }));
-    expect(screen.getByText('Detalle de Boleta #20261234')).toBeInTheDocument();
+    expect(screen.getByText('Detalle de Pedido #20261234')).toBeInTheDocument();
   });
   it('permite navegar a Categorías y Reportes como Administrador', () => {
     render(
@@ -112,5 +138,23 @@ describe('AdminDashboard - Control de Roles y CRUD', () => {
     // Probar pestaña Reportes
     fireEvent.click(screen.getByRole('button', { name: /Reportes/i }));
     expect(screen.getByText('Reportes de Ventas e Inventario')).toBeInTheDocument();
+  });
+
+  it('muestra los paneles de pagos y mensajes conectados al backend', async () => {
+    render(
+      <AdminDashboard
+        productos={productosMock}
+        setProductos={vi.fn()}
+        usuarios={[]}
+        ordenes={ordenesMock}
+        usuarioActual={{ nombre: 'Admin', email: 'admin@gaselvolcan.cl', rol: 'admin' }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Pagos/i }));
+    expect(await screen.findByText(/Pagos Registrados/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Mensajes/i }));
+    expect(await screen.findByText(/Mensajes de Contacto/i)).toBeInTheDocument();
   });
 });

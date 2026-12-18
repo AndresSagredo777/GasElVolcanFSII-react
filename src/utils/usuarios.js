@@ -48,6 +48,31 @@ export function obtenerPrimerNombre(usuario) {
   return usuario.nombre.split(" ")[0];
 }
 
+export function normalizarRol(rol) {
+  const valor = String(rol || '').trim().toLowerCase();
+  if (valor === 'admin' || valor === 'administrador') return 'admin';
+  if (valor === 'vendedor') return 'vendedor';
+  return 'cliente';
+}
+
+export function rolBackend(rol) {
+  const normalizado = normalizarRol(rol);
+  if (normalizado === 'admin') return 'ADMIN';
+  if (normalizado === 'vendedor') return 'VENDEDOR';
+  return 'USER';
+}
+
+export function normalizarUsuario(usuario) {
+  if (!usuario) return usuario;
+  const email = usuario.email || usuario.correo || '';
+  return {
+    ...usuario,
+    email,
+    correo: usuario.correo || email,
+    rol: normalizarRol(usuario.rol),
+  };
+}
+
 export function obtenerRolUsuario(usuario) {
-  return usuario?.rol || 'cliente';
+  return normalizarRol(usuario?.rol);
 }

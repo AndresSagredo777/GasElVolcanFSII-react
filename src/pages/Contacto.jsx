@@ -1,14 +1,40 @@
 import { useState } from 'react';
+import { enviarMensajeAPI } from '../services/formularioApi';
 
-function Contacto() {
+function Contacto({ enviarMensaje = enviarMensajeAPI }) {
   const [form, setForm] = useState({ nombre: '', email: '', asunto: '', mensaje: '' });
   const [enviado, setEnviado] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    setError('');
+    if (enviado) setEnviado(false);
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (form.nombre && form.email && form.mensaje) {
+    if (!form.nombre.trim() || !form.email.trim() || !form.mensaje.trim()) {
+      setError('Completa nombre, correo y mensaje.');
+      return;
+    }
+
+    setEnviando(true);
+    setError('');
+    try {
+      await enviarMensaje({
+        nombre: form.nombre.trim(),
+        email: form.email.trim(),
+        asunto: form.asunto.trim() || null,
+        mensaje: form.mensaje.trim(),
+      });
       setEnviado(true);
       setForm({ nombre: '', email: '', asunto: '', mensaje: '' });
+    } catch (err) {
+      setError(err.message || 'No se pudo enviar el mensaje.');
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -22,18 +48,21 @@ function Contacto() {
 
         {enviado && (
           <div className="alerta-error" style={{ backgroundColor: '#c6f6d5', color: '#22543d', borderLeftColor: '#38a169' }}>
-            El formulario se validó en esta demostración, pero el mensaje no se envió. Aún no hay un servicio de contacto conectado.
+            Mensaje enviado correctamente. Te contactaremos a la brevedad.
           </div>
         )}
+
+        {error && <p role="alert" className="alerta-error">{error}</p>}
 
         <form onSubmit={handleSubmit} className="form-login">
           <div className="grupo-campo">
             <label>Nombre Completo</label>
             <input
               type="text"
+              name="nombre"
               required
               value={form.nombre}
-              onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+              onChange={handleChange}
               placeholder="Juan Pérez"
             />
           </div>
@@ -42,9 +71,10 @@ function Contacto() {
             <label>Correo Electrónico</label>
             <input
               type="email"
+              name="email"
               required
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onChange={handleChange}
               placeholder="correo@ejemplo.cl"
             />
           </div>
@@ -53,8 +83,9 @@ function Contacto() {
             <label>Asunto</label>
             <input
               type="text"
+              name="asunto"
               value={form.asunto}
-              onChange={(e) => setForm({ ...form, asunto: e.target.value })}
+              onChange={handleChange}
               placeholder="Consulta sobre reparto"
             />
           </div>
@@ -62,17 +93,18 @@ function Contacto() {
           <div className="grupo-campo">
             <label>Mensaje</label>
             <textarea
+              name="mensaje"
               required
               rows="4"
               value={form.mensaje}
-              onChange={(e) => setForm({ ...form, mensaje: e.target.value })}
+              onChange={handleChange}
               placeholder="Escribe tu mensaje aquí..."
               style={{ padding: '0.7rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontFamily: 'inherit' }}
             />
           </div>
 
-          <button type="submit" className="boton btn-login-submit">
-            Validar Formulario
+          <button type="submit" className="boton btn-login-submit" disabled={enviando}>
+            {enviando ? 'Enviando...' : 'Enviar Mensaje'}
           </button>
         </form>
       </div>

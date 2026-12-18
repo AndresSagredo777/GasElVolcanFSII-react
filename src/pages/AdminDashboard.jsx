@@ -11,9 +11,22 @@ import { obtenerRolUsuario } from '../utils/usuarios';
 import AdminOrdenes from '../components/admin/AdminOrdenes';
 import AdminCategorias from '../components/admin/AdminCategorias';
 import AdminReportes from '../components/admin/AdminReportes';
+import AdminPagos from '../components/admin/AdminPagos';
+import AdminMensajes from '../components/admin/AdminMensajes';
 import { eliminarProductoAPI, guardarProductoAPI } from '../services/catalogoApi';
+import { actualizarRolUsuarioAPI, eliminarUsuarioAPI } from '../services/usuariosApi';
 
-function AdminDashboard({ productos, setProductos, usuarios = [], ordenes = [], usuarioActual = null }) {
+function AdminDashboard({
+  productos,
+  setProductos,
+  usuarios = [],
+  setUsuarios,
+  errorUsuarios = '',
+  ordenes = [],
+  usuarioActual = null,
+  onCambiarEstadoPedido,
+  onRecargarPedidos,
+}) {
   const rol = obtenerRolUsuario(usuarioActual);
   const esVendedor = rol === 'vendedor';
 
@@ -24,6 +37,8 @@ function AdminDashboard({ productos, setProductos, usuarios = [], ordenes = [], 
   const [categoriasExtra, setCategoriasExtra] = useState([]);
   const [guardandoProducto, setGuardandoProducto] = useState(false);
   const [errorProducto, setErrorProducto] = useState('');
+  const [actualizandoUsuarioId, setActualizandoUsuarioId] = useState(null);
+  const [errorUsuariosLocal, setErrorUsuariosLocal] = useState('');
 
   const categoriasDisponibles = [
     ...new Set([...productos.map((p) => p.categoria), ...categoriasExtra]),
@@ -98,6 +113,37 @@ function AdminDashboard({ productos, setProductos, usuarios = [], ordenes = [], 
     }
   };
 
+  const handleCambiarRolUsuario = async (usuario, rol) => {
+    if (!setUsuarios) return;
+    setActualizandoUsuarioId(usuario.id);
+    setErrorUsuariosLocal('');
+    try {
+      const actualizado = await actualizarRolUsuarioAPI(usuario.id, rol);
+      setUsuarios((actuales) => actuales.map((item) => (
+        item.id === actualizado.id ? actualizado : item
+      )));
+    } catch (error) {
+      setErrorUsuariosLocal(error.message || 'No se pudo actualizar el rol.');
+    } finally {
+      setActualizandoUsuarioId(null);
+    }
+  };
+
+  const handleEliminarUsuario = async (usuario) => {
+    if (!setUsuarios) return;
+    if (!window.confirm(`¿Eliminar al usuario ${usuario.nombre}?`)) return;
+    setActualizandoUsuarioId(usuario.id);
+    setErrorUsuariosLocal('');
+    try {
+      await eliminarUsuarioAPI(usuario.id);
+      setUsuarios((actuales) => actuales.filter((item) => item.id !== usuario.id));
+    } catch (error) {
+      setErrorUsuariosLocal(error.message || 'No se pudo eliminar el usuario.');
+    } finally {
+      setActualizandoUsuarioId(null);
+    }
+  };
+
   const handleGuardar = async (e) => {
     e.preventDefault();
     setGuardandoProducto(true);
@@ -168,6 +214,18 @@ function AdminDashboard({ productos, setProductos, usuarios = [], ordenes = [], 
           onClick={() => setPestana('ordenes')}
         >
           📜 Boletas / Órdenes ({ordenes.length})
+        </button>
+        <button
+          className={`btn-pestana ${pestana === 'pagos' ? 'activa' : ''}`}
+          onClick={() => setPestana('pagos')}
+        >
+          💳 Pagos
+        </button>
+        <button
+          className={`btn-pestana ${pestana === 'mensajes' ? 'activa' : ''}`}
+          onClick={() => setPestana('mensajes')}
+        >
+          ✉️ Mensajes
         </button>
         {!esVendedor && (
           <>
@@ -322,7 +380,15 @@ function AdminDashboard({ productos, setProductos, usuarios = [], ordenes = [], 
         </section>
       )}
 
-      {pestana === 'ordenes' && <AdminOrdenes ordenes={ordenes} />}
+      {pestana === 'ordenes' && (
+        <AdminOrdenes ordenes={ordenes} onCambiarEstado={onCambiarEstadoPedido} />
+      )}
+
+      {pestana === 'pagos' && (
+        <AdminPagos usuarioActual={usuarioActual} onPagoActualizado={onRecargarPedidos} />
+      )}
+
+      {pestana === 'mensajes' && <AdminMensajes usuarioActual={usuarioActual} />}
 
       {!esVendedor && pestana === 'categorias' && (
         <AdminCategorias
@@ -333,8 +399,11 @@ function AdminDashboard({ productos, setProductos, usuarios = [], ordenes = [], 
       )}
 
       {!esVendedor && pestana === 'usuarios' && (
-        <section style={{ background: '#fff', padding: '1.5rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+        <section style={{ background: '#fff', padding: '1.5rem', borderRadius: '10px', border: '1px solid #e2e8f0', overflowX: 'auto' }}>
           <h2 style={{ color: 'var(--color-secundario)', marginBottom: '1rem' }}>Usuarios Registrados ({totalUsuarios})</h2>
+          {(errorUsuariosLocal || errorUsuarios) && (
+            <p role="alert" className="alerta-error">{errorUsuariosLocal || errorUsuarios}</p>
+          )}
           {totalUsuarios === 0 ? (
             <p style={{ color: '#64748b' }}>Aún no hay usuarios registrados en el sistema.</p>
           ) : (
@@ -346,20 +415,46 @@ function AdminDashboard({ productos, setProductos, usuarios = [], ordenes = [], 
                   <th style={{ padding: '0.8rem' }}>Rol</th>
                   <th style={{ padding: '0.8rem' }}>Teléfono</th>
                   <th style={{ padding: '0.8rem' }}>Dirección</th>
+                  <th style={{ padding: '0.8rem', textAlign: 'center' }}>Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {usuarios.map((u, idx) => (
-                  <tr key={idx} style={{ borderBottom: '1px solid #edf2f7' }}>
-                    <td style={{ padding: '0.8rem', fontWeight: 'bold' }}>{u.nombre}</td>
-                    <td style={{ padding: '0.8rem' }}>{u.email}</td>
-                    <td style={{ padding: '0.8rem' }}>
-                      <span className="badge-estado">{obtenerRolUsuario(u)}</span>
-                    </td>
-                    <td style={{ padding: '0.8rem' }}>{u.telefono || 'Sin registro'}</td>
-                    <td style={{ padding: '0.8rem' }}>{u.direccion || 'Sin registro'}</td>
-                  </tr>
-                ))}
+                {usuarios.map((u, idx) => {
+                  const rolUsuario = obtenerRolUsuario(u);
+                  const esPropio = u.email === usuarioActual?.email;
+                  return (
+                    <tr key={u.id ?? idx} style={{ borderBottom: '1px solid #edf2f7' }}>
+                      <td style={{ padding: '0.8rem', fontWeight: 'bold' }}>{u.nombre}</td>
+                      <td style={{ padding: '0.8rem' }}>{u.email}</td>
+                      <td style={{ padding: '0.8rem' }}>
+                        <select
+                          value={rolUsuario}
+                          disabled={esPropio || !setUsuarios || actualizandoUsuarioId === u.id}
+                          onChange={(e) => handleCambiarRolUsuario(u, e.target.value)}
+                          style={{ padding: '0.4rem', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                        >
+                          <option value="cliente">Cliente</option>
+                          <option value="vendedor">Vendedor</option>
+                          <option value="admin">Administrador</option>
+                        </select>
+                      </td>
+                      <td style={{ padding: '0.8rem' }}>{u.telefono || 'Sin registro'}</td>
+                      <td style={{ padding: '0.8rem' }}>{u.direccion || 'Sin registro'}</td>
+                      <td style={{ padding: '0.8rem', textAlign: 'center' }}>
+                        {!esPropio && setUsuarios && (
+                          <button
+                            type="button"
+                            className="btn-cancelar"
+                            disabled={actualizandoUsuarioId === u.id}
+                            onClick={() => handleEliminarUsuario(u)}
+                          >
+                            Eliminar
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

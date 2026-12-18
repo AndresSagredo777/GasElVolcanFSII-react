@@ -45,8 +45,8 @@ describe('validarRegistro', () => {
   const valido = {
     nombre: 'Ana Soto',
     email: 'ana@correo.cl',
-    password: '123456',
-    confirmarPassword: '123456',
+    password: '12345678',
+    confirmarPassword: '12345678',
   };
 
   it('acepta datos correctos', () => {
@@ -55,7 +55,7 @@ describe('validarRegistro', () => {
 
   it('rechaza una contraseña corta', () => {
     const error = validarRegistro({ ...valido, password: '123', confirmarPassword: '123' });
-    expect(error).toContain('6 caracteres');
+    expect(error).toContain('8 caracteres');
   });
 
   it('rechaza contraseñas distintas', () => {

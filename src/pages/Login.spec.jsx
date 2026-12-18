@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import Login from './Login';
@@ -43,7 +43,7 @@ describe('Login', () => {
     expect(screen.queryByText('Por favor ingresa tu correo y contraseña.')).not.toBeInTheDocument();
   });
 
-  it('muestra el mensaje de acceso rechazado cuando las credenciales no sirven', () => {
+  it('muestra el mensaje de acceso rechazado cuando las credenciales no sirven', async () => {
     const iniciarSesion = vi.fn(() => ({ exito: false, mensaje: 'Credenciales incorrectas.' }));
     renderLogin({ iniciarSesion });
     cambiarCampo('ejemplo@correo.cl', 'cliente@correo.cl');
@@ -51,16 +51,18 @@ describe('Login', () => {
     fireEvent.submit(screen.getByRole('button', { name: 'Ingresar' }).closest('form'));
 
     expect(iniciarSesion).toHaveBeenCalledWith('cliente@correo.cl', 'clave123');
-    expect(screen.getByText('Credenciales incorrectas.')).toBeInTheDocument();
+    expect(await screen.findByText('Credenciales incorrectas.')).toBeInTheDocument();
   });
 
-  it('dirige al carrito al iniciar sesión correctamente', () => {
+  it('dirige al carrito al iniciar sesión correctamente', async () => {
     const iniciarSesion = vi.fn(() => ({ exito: true }));
     renderLogin({ iniciarSesion });
     cambiarCampo('ejemplo@correo.cl', 'cliente@correo.cl');
     cambiarCampo('••••••••', 'clave123');
     fireEvent.submit(screen.getByRole('button', { name: 'Ingresar' }).closest('form'));
-    expect(screen.getByTestId('ruta-actual')).toHaveTextContent('/carrito');
+    await waitFor(() => {
+      expect(screen.getByTestId('ruta-actual')).toHaveTextContent('/carrito');
+    });
   });
 
   it('valida los datos del registro antes de llamar al callback', () => {
@@ -74,7 +76,7 @@ describe('Login', () => {
     expect(registrarUsuario).not.toHaveBeenCalled();
   });
 
-  it('permite completar el registro y navega al carrito', () => {
+  it('permite completar el registro y navega al carrito', async () => {
     const registrarUsuario = vi.fn(() => ({ exito: true }));
     renderLogin({ registrarUsuario });
     fireEvent.click(screen.getByRole('button', { name: 'Crear Cuenta' }));
@@ -91,10 +93,12 @@ describe('Login', () => {
       nombre: 'Juan Pérez', email: 'juan@correo.cl', telefono: '912345678',
       direccion: 'Av. Central 123', password: 'clave123',
     });
-    expect(screen.getByTestId('ruta-actual')).toHaveTextContent('/carrito');
+    await waitFor(() => {
+      expect(screen.getByTestId('ruta-actual')).toHaveTextContent('/carrito');
+    });
   });
 
-  it('muestra el error entregado cuando el registro no se completa', () => {
+  it('muestra el error entregado cuando el registro no se completa', async () => {
     const registrarUsuario = vi.fn(() => ({ exito: false, mensaje: 'El correo ya existe.' }));
     renderLogin({ registrarUsuario });
     fireEvent.click(screen.getByRole('button', { name: 'Crear Cuenta' }));
@@ -103,7 +107,7 @@ describe('Login', () => {
     cambiarCampo('••••••••', 'clave123', 0);
     cambiarCampo('••••••••', 'clave123', 1);
     fireEvent.submit(screen.getByRole('button', { name: 'Registrarse y Entrar' }).closest('form'));
-    expect(screen.getByText('El correo ya existe.')).toBeInTheDocument();
+    expect(await screen.findByText('El correo ya existe.')).toBeInTheDocument();
   });
 
   it('muestra el panel de sesión activa para una persona ya conectada', () => {
