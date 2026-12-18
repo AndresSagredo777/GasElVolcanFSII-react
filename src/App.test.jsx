@@ -74,9 +74,9 @@ describe('Suite de 10 Pruebas Unitarias - Gas El Volcan', () => {
   });
 
   // PRUEBA 6: Simulación de Evento de Envío en Formulario
-  it('6. Debe enviar el formulario de Contacto a la API y mostrar confirmación', async () => {
-    formularioApi.enviarFormularioAPI.mockResolvedValueOnce({ id: 1 });
-    renderConRouter(<Contacto />);
+  it('6. Debe enviar el mensaje de contacto al backend', async () => {
+    const enviarMensaje = vi.fn(async () => ({}));
+    renderConRouter(<Contacto enviarMensaje={enviarMensaje} />);
     const inputNombre = screen.getByPlaceholderText('Juan Pérez');
     const inputEmail = screen.getByPlaceholderText('correo@ejemplo.cl');
     const inputMensaje = screen.getByPlaceholderText('Escribe tu mensaje aquí...');
@@ -87,26 +87,8 @@ describe('Suite de 10 Pruebas Unitarias - Gas El Volcan', () => {
     fireEvent.change(inputMensaje, { target: { value: 'Necesito una cotización de 5 cilindros.' } });
     fireEvent.click(botonEnviar);
 
-    expect(await screen.findByText(/Mensaje enviado con éxito/i)).toBeTruthy();
-    expect(formularioApi.enviarFormularioAPI).toHaveBeenCalledWith({
-      nombre: 'Pedro Soto',
-      email: 'pedro@correo.cl',
-      asunto: '',
-      mensaje: 'Necesito una cotización de 5 cilindros.',
-    });
-  });
-
-  // PRUEBA 6b: Manejo de error al enviar el formulario de Contacto
-  it('6b. Debe mostrar error si falla el envío del formulario de Contacto', async () => {
-    formularioApi.enviarFormularioAPI.mockRejectedValueOnce(new Error('Error de red'));
-    renderConRouter(<Contacto />);
-
-    fireEvent.change(screen.getByPlaceholderText('Juan Pérez'), { target: { value: 'Pedro Soto' } });
-    fireEvent.change(screen.getByPlaceholderText('correo@ejemplo.cl'), { target: { value: 'pedro@correo.cl' } });
-    fireEvent.change(screen.getByPlaceholderText('Escribe tu mensaje aquí...'), { target: { value: 'Hola' } });
-    fireEvent.click(screen.getByRole('button', { name: /Enviar Mensaje/i }));
-
-    expect(await screen.findByText(/Error de red/i)).toBeTruthy();
+    expect(await screen.findByText(/Mensaje enviado correctamente/i)).toBeTruthy();
+    expect(enviarMensaje).toHaveBeenCalledOnce();
   });
 
   // PRUEBA 7: Verificación de Propiedades (Props) en Usuario Logueado

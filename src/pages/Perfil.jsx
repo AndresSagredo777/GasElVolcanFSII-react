@@ -1,8 +1,30 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatearPrecio } from '../utils/precio';
 import { obtenerRolUsuario } from '../utils/usuarios';
 
-function Perfil({ usuarioActual = null, ordenes = [], errorPedidos = '', cerrarSesion }) {
+function Perfil({
+  usuarioActual = null,
+  ordenes = [],
+  errorPedidos = '',
+  cerrarSesion,
+  actualizarPerfil,
+}) {
+  const [form, setForm] = useState({
+    nombre: usuarioActual?.nombre || '',
+    telefono: usuarioActual?.telefono || '',
+    direccion: usuarioActual?.direccion || '',
+  });
+  const [guardando, setGuardando] = useState(false);
+  const [mensaje, setMensaje] = useState('');
+  const [errorPerfil, setErrorPerfil] = useState('');
+
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    setMensaje('');
+    setErrorPerfil('');
+  };
+
   if (!usuarioActual) {
     return (
       <main className="contenedor-principal text-center py-5">
@@ -24,6 +46,25 @@ function Perfil({ usuarioActual = null, ordenes = [], errorPedidos = '', cerrarS
 
   const misOrdenes = ordenes;
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!actualizarPerfil) return;
+    setGuardando(true);
+    setMensaje('');
+    setErrorPerfil('');
+    const resultado = await actualizarPerfil({
+      nombre: form.nombre.trim(),
+      telefono: form.telefono.trim(),
+      direccion: form.direccion.trim(),
+    });
+    setGuardando(false);
+    if (resultado?.exito) {
+      setMensaje('Perfil actualizado correctamente.');
+    } else {
+      setErrorPerfil(resultado?.mensaje || 'No se pudo actualizar el perfil.');
+    }
+  };
+
   return (
     <main className="contenedor-principal">
       <div className="tarjeta-login" style={{ maxWidth: '680px' }}>
@@ -42,6 +83,54 @@ function Perfil({ usuarioActual = null, ordenes = [], errorPedidos = '', cerrarS
           <p style={{ margin: '0.35rem 0' }}><strong>Teléfono:</strong> {usuarioActual.telefono || 'Sin registrar'}</p>
           <p style={{ margin: '0.35rem 0' }}><strong>Dirección:</strong> {usuarioActual.direccion || 'Sin registrar'}</p>
         </div>
+
+        {actualizarPerfil && (
+          <form onSubmit={handleSubmit} className="form-login" style={{ marginBottom: '1.5rem' }}>
+            <h2 style={{ fontSize: '1.1rem', color: 'var(--color-secundario)', marginBottom: '0.8rem' }}>
+              Actualizar datos
+            </h2>
+            <div className="grupo-campo">
+              <label>Nombre completo</label>
+              <input
+                type="text"
+                name="nombre"
+                required
+                value={form.nombre}
+                onChange={handleChange}
+                placeholder="Juan Pérez"
+              />
+            </div>
+            <div className="grupo-campo">
+              <label>Teléfono</label>
+              <input
+                type="tel"
+                name="telefono"
+                value={form.telefono}
+                onChange={handleChange}
+                placeholder="912345678"
+              />
+            </div>
+            <div className="grupo-campo">
+              <label>Dirección</label>
+              <input
+                type="text"
+                name="direccion"
+                value={form.direccion}
+                onChange={handleChange}
+                placeholder="Av. Principal 123"
+              />
+            </div>
+            {errorPerfil && <p role="alert" className="alerta-error">{errorPerfil}</p>}
+            {mensaje && (
+              <div className="alerta-error" style={{ backgroundColor: '#c6f6d5', color: '#22543d', borderLeftColor: '#38a169' }}>
+                {mensaje}
+              </div>
+            )}
+            <button type="submit" className="boton" disabled={guardando}>
+              {guardando ? 'Guardando...' : 'Guardar datos'}
+            </button>
+          </form>
+        )}
 
         <h2 style={{ fontSize: '1.2rem', color: 'var(--color-secundario)', marginBottom: '0.8rem' }}>
           Historial de Pedidos ({misOrdenes.length})
@@ -70,7 +159,7 @@ function Perfil({ usuarioActual = null, ordenes = [], errorPedidos = '', cerrarS
                 <div>
                   <strong>Pedido #{orden.id}</strong>
                   <div style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                    {new Date(orden.creadoEn).toLocaleString('es-CL')} · {orden.productos?.length || 0} producto(s)
+                    {new Date(orden.creadoEn).toLocaleString('es-CL')} · {orden.productos?.length || 0} producto(s) · {orden.estado}
                   </div>
                 </div>
                 <strong style={{ color: 'var(--color-primario)' }}>

@@ -1,8 +1,12 @@
 import {
   buscarUsuario,
   crearUsuario,
+  normalizarRol,
+  normalizarUsuario,
   obtenerPrimerNombre,
+  obtenerRolUsuario,
   registrarNuevoUsuario,
+  rolBackend,
 } from './usuarios';
 
 const ana = { nombre: 'Ana Soto', email: 'ana@correo.cl', password: '123456' };
@@ -42,5 +46,37 @@ describe('crearUsuario', () => {
 describe('obtenerPrimerNombre', () => {
   it('devuelve solo el primer nombre', () => {
     expect(obtenerPrimerNombre(ana)).toBe('Ana');
+  });
+});
+
+describe('normalizarRol y rolBackend', () => {
+  it('normaliza los roles del backend y del frontend', () => {
+    expect(normalizarRol('ADMIN')).toBe('admin');
+    expect(normalizarRol('administrador')).toBe('admin');
+    expect(normalizarRol('VENDEDOR')).toBe('vendedor');
+    expect(normalizarRol('USER')).toBe('cliente');
+    expect(normalizarRol(undefined)).toBe('cliente');
+  });
+
+  it('convierte el rol del frontend al formato del backend', () => {
+    expect(rolBackend('admin')).toBe('ADMIN');
+    expect(rolBackend('vendedor')).toBe('VENDEDOR');
+    expect(rolBackend('cliente')).toBe('USER');
+    expect(rolBackend('desconocido')).toBe('USER');
+  });
+
+  it('normaliza un usuario con correo y rol del backend', () => {
+    const usuario = normalizarUsuario({ correo: 'ana@correo.cl', rol: 'USER', nombre: 'Ana' });
+    expect(usuario).toMatchObject({
+      email: 'ana@correo.cl',
+      correo: 'ana@correo.cl',
+      rol: 'cliente',
+    });
+    expect(normalizarUsuario(null)).toBeNull();
+  });
+
+  it('obtiene el rol normalizado de un usuario', () => {
+    expect(obtenerRolUsuario({ rol: 'ADMIN' })).toBe('admin');
+    expect(obtenerRolUsuario(null)).toBe('cliente');
   });
 });

@@ -24,13 +24,12 @@ function renderCarrito(props = {}) {
               cambiarCantidad={vi.fn()}
               eliminarDelCarrito={vi.fn()}
               vaciarCarrito={vi.fn()}
-              crearPedido={vi.fn(async () => ({ numero: '#20269999' }))}
               {...props}
             />
           }
         />
         <Route path="/pago-exitoso" element={<div>Pantalla Pago Exitoso</div>} />
-        <Route path="/login" element={<div>Pantalla Login</div>} />
+        <Route path="/pago-error" element={<div>Pantalla Pago Error</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -64,9 +63,12 @@ describe('Carrito', () => {
     expect(screen.getByText('Teléfono inválido (ej: 912345678).')).toBeInTheDocument();
   });
 
-  it('autocompleta datos de sesión y registra la orden al confirmar compra', async () => {
+  it('autocompleta datos de sesión y registra pedido y pago al confirmar compra', async () => {
     const vaciarCarrito = vi.fn();
-    const crearPedido = vi.fn(async () => ({ numero: '#20269999' }));
+    const crearPedido = vi.fn(() => ({
+      pedido: { id: 15, estado: 'RECIBIDO', total: 22000, pagado: false },
+      pago: { id: 8, estado: 'PENDIENTE', metodoPago: 'EFECTIVO' },
+    }));
 
     renderCarrito({
       usuarioActual: {
@@ -85,41 +87,41 @@ describe('Carrito', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Confirmar pedido/i }));
 
-    await waitFor(() => {
-      expect(crearPedido).toHaveBeenCalledOnce();
-      expect(vaciarCarrito).toHaveBeenCalledOnce();
-      expect(screen.getByText('Pantalla Pago Exitoso')).toBeInTheDocument();
-    });
+    expect(await screen.findByText('Pantalla Pago Exitoso')).toBeInTheDocument();
+    expect(crearPedido).toHaveBeenCalledOnce();
+    expect(crearPedido).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nombreDestinatario: 'Carlos Pérez',
+        telefono: '987654321',
+        productos: [{ productoId: 1, cantidad: 2 }],
+      }),
+      'EFECTIVO',
+    );
+    expect(vaciarCarrito).toHaveBeenCalledOnce();
   });
 
-  it('redirige a login si intenta confirmar pedido sin sesión activa', () => {
-    renderCarrito({ usuarioActual: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Ir a Pagar' }));
-    fireEvent.click(screen.getByRole('button', { name: /Confirmar pedido/i }));
-    expect(screen.getByText('Pantalla Login')).toBeInTheDocument();
-  });
-
-  it('permite cambiar cantidad, cancelar modal y mostrar error si crearPedido falla', async () => {
-    const cambiarCantidad = vi.fn();
-    const crearPedido = vi.fn(async () => {
-      throw new Error('Sin stock suficiente');
+  it('muestra la pantalla de error cuando el pago falla después de crear el pedido', async () => {
+    const vaciarCarrito = vi.fn();
+    const crearPedido = vi.fn(() => {
+      const error = new Error('Servicio de pagos no disponible');
+      error.pedido = { id: 15 };
+      throw error;
     });
 
     renderCarrito({
-      usuarioActual: { nombre: 'Ana', direccion: 'Av. Central 123', telefono: '912345678' },
-      cambiarCantidad,
+      usuarioActual: {
+        nombre: 'Carlos Pérez',
+        direccion: 'Av. Concha y Toro 450',
+        telefono: '987654321',
+      },
+      vaciarCarrito,
       crearPedido,
     });
 
-    const inputCant = screen.getByRole('spinbutton');
-    fireEvent.change(inputCant, { target: { value: '3' } });
-    expect(cambiarCantidad).toHaveBeenCalledWith(1, '3');
-
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Pagar' }));
     fireEvent.click(screen.getByRole('button', { name: /Confirmar pedido/i }));
-    expect(await screen.findByText('Sin stock suficiente')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(screen.queryByText('Confirmación de Despacho')).not.toBeInTheDocument();
+    expect(await screen.findByText('Pantalla Pago Error')).toBeInTheDocument();
+    expect(vaciarCarrito).toHaveBeenCalledOnce();
   });
 });

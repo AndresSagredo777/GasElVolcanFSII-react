@@ -1,7 +1,15 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 import { iniciarSesionAPI, registrarUsuarioAPI } from './services/authApi';
-import { crearPedidoAPI, listarMisPedidosAPI, listarProductosAPI, listarTodosPedidosAPI } from './services/catalogoApi';
+import { listarProductosAPI } from './services/catalogoApi';
+import {
+  actualizarEstadoPedidoAPI,
+  crearPedidoAPI,
+  listarMisPedidosAPI,
+  listarTodosPedidosAPI,
+} from './services/pedidoApi';
+import { crearPagoAPI } from './services/pagoApi';
+import { actualizarPerfilAPI, listarUsuariosAPI } from './services/usuariosApi';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Navegacion from './components/Navegacion';
 import Footer from './components/Footer';
@@ -27,11 +35,10 @@ import {
   agregarProducto,
   actualizarCantidad,
   calcularCantidadTotal,
-  calcularTotal,
   eliminarProducto,
   validarAgregar,
 } from './utils/carrito';
-import { obtenerRolUsuario, usuariosDemo } from './utils/usuarios';
+import { normalizarUsuario, obtenerRolUsuario } from './utils/usuarios';
 
 function App() {
   const [productos, setProductos] = useState([]);
@@ -40,16 +47,14 @@ function App() {
   const [carrito, setCarrito] = useState(() => leerDatos(claves.carrito, []));
   const [ordenes, setOrdenes] = useState([]);
   const [errorPedidos, setErrorPedidos] = useState('');
-  const [usuarios, setUsuarios] = useState(() => {
-    const guardados = leerDatos(claves.usuarios, []);
-    const extras = guardados.filter(
-      (g) => !usuariosDemo.some((d) => d.email.toLowerCase() === g.email?.toLowerCase())
-    );
-    return [...usuariosDemo, ...extras];
+  const [usuarios, setUsuarios] = useState([]);
+  const [errorUsuarios, setErrorUsuarios] = useState('');
+  const [usuarioActual, setUsuarioActual] = useState(() => {
+    if (!sessionStorage.getItem('token')) return null;
+    const guardado = leerDatos(claves.usuarioActual, null);
+    return guardado ? normalizarUsuario(guardado) : null;
   });
-  const [usuarioActual, setUsuarioActual] = useState(() =>
-    sessionStorage.getItem('token') ? leerDatos(claves.usuarioActual, null) : null
-  );
+  const rolActual = obtenerRolUsuario(usuarioActual);
 
   useEffect(() => {
     let activo = true;
@@ -75,19 +80,18 @@ function App() {
 
   useEffect(() => {
     if (!usuarioActual || !sessionStorage.getItem('token')) {
-      setOrdenes([]);
-      setErrorPedidos('');
       return undefined;
     }
 
     let activo = true;
-    const consulta = usuarioActual.rol === 'admin'
+    const puedeGestionar = rolActual === 'admin' || rolActual === 'vendedor';
+    const consulta = puedeGestionar
       ? listarTodosPedidosAPI()
       : listarMisPedidosAPI();
     consulta
       .then((datos) => {
         if (activo) {
-          setOrdenes(datos);
+          setOrdenes(datos || []);
           setErrorPedidos('');
         }
       })
@@ -95,21 +99,30 @@ function App() {
         if (activo) setErrorPedidos(error.message);
       });
     return () => { activo = false; };
-  }, [usuarioActual]);
+  }, [usuarioActual, rolActual]);
 
+  useEffect(() => {
+    if (!usuarioActual || !sessionStorage.getItem('token') || rolActual !== 'admin') {
+      return undefined;
+    }
 
-useEffect(() => {
+    let activo = true;
+    listarUsuariosAPI()
+      .then((datos) => {
+        if (activo) {
+          setUsuarios(datos || []);
+          setErrorUsuarios('');
+        }
+      })
+      .catch((error) => {
+        if (activo) setErrorUsuarios(error.message);
+      });
+    return () => { activo = false; };
+  }, [usuarioActual, rolActual]);
+
+  useEffect(() => {
     guardarDatos(claves.carrito, carrito);
   }, [carrito]);
-
-useEffect(() => {
-    const usuariosPublicos = usuarios.map((usuario) => {
-      const datosPublicos = { ...usuario };
-      delete datosPublicos.password;
-      return datosPublicos;
-    });
-    guardarDatos(claves.usuarios, usuariosPublicos);
-  }, [usuarios]);
 
   useEffect(() => {
     if (usuarioActual) {
@@ -123,11 +136,13 @@ useEffect(() => {
 
   async function guardarSesion(datos) {
     sessionStorage.setItem('token', datos.token);
-    const usuario = {
+    const usuario = normalizarUsuario({
       nombre: datos.nombre,
       email: datos.correo,
-      rol: datos.rol.toLowerCase(),
-    };
+      telefono: datos.telefono,
+      direccion: datos.direccion,
+      rol: datos.rol,
+    });
     setUsuarioActual(usuario);
     return { exito: true };
   }
@@ -153,21 +168,87 @@ useEffect(() => {
   function cerrarSesion() {
     sessionStorage.removeItem('token');
     setUsuarioActual(null);
+    setOrdenes([]);
+    setErrorPedidos('');
+    setUsuarios([]);
+    setErrorUsuarios('');
   }
 
-  async function procesarPedido(datosPedido) {
-    const pedido = await crearPedidoAPI(datosPedido);
-    setOrdenes((actuales) => [pedido, ...actuales.filter((item) => item.id !== pedido.id)]);
+  async function recargarPedidos() {
+    if (!usuarioActual || !sessionStorage.getItem('token')) return;
+    const puedeGestionar = rolActual === 'admin' || rolActual === 'vendedor';
+    const datos = await (puedeGestionar ? listarTodosPedidosAPI() : listarMisPedidosAPI());
+    setOrdenes(datos || []);
     setErrorPedidos('');
+  }
+
+  async function procesarPedido(datosPedido, metodoPago = 'EFECTIVO') {
+    const pedido = await crearPedidoAPI(datosPedido);
+    let pago;
+
+    try {
+      pago = await crearPagoAPI(pedido.id, metodoPago);
+    } catch (error) {
+      try {
+        await recargarPedidos();
+      } catch {
+        setOrdenes((actuales) => [pedido, ...actuales.filter((item) => item.id !== pedido.id)]);
+      }
+      error.pedido = pedido;
+      throw error;
+    }
+
+    const pedidoActualizado = pago?.estado === 'APROBADO'
+      ? {
+          ...pedido,
+          pagado: true,
+          pagadoEn: new Date().toISOString(),
+          referenciaPago: pago.referencia,
+        }
+      : pedido;
+
+    try {
+      await recargarPedidos();
+    } catch {
+      setOrdenes((actuales) => [pedidoActualizado, ...actuales.filter((item) => item.id !== pedido.id)]);
+    }
 
     try {
       const datos = await listarProductosAPI();
-      setProductos(datos);
+      setProductos(datos || []);
       setErrorProductos('');
     } catch (error) {
       setErrorProductos(error.message);
     }
-    return pedido;
+
+    return { pedido: pedidoActualizado, pago };
+  }
+
+  async function actualizarPerfilPropio(datos) {
+    try {
+      const actualizado = await actualizarPerfilAPI(datos);
+      setUsuarioActual((actual) => normalizarUsuario({ ...actual, ...actualizado }));
+      return { exito: true };
+    } catch (error) {
+      return { exito: false, mensaje: error.message };
+    }
+  }
+
+  async function cambiarEstadoPedido(id, estado) {
+    const actualizado = await actualizarEstadoPedidoAPI(id, estado);
+    setOrdenes((actuales) => actuales.map((item) => (
+      item.id === actualizado.id ? actualizado : item
+    )));
+    if (estado === 'CANCELADO') {
+      try {
+        const datos = await listarProductosAPI();
+        setProductos(datos || []);
+        setErrorProductos('');
+      } catch (error) {
+        setErrorProductos(error.message);
+      }
+    }
+    return actualizado;
   }
 
   function agregarAlCarrito(producto) {
@@ -191,7 +272,6 @@ useEffect(() => {
   function vaciarCarrito() {
     setCarrito([]);
   }
-  const rolActual = obtenerRolUsuario(usuarioActual);
 
   return (
     <>
@@ -231,6 +311,7 @@ useEffect(() => {
               ordenes={ordenes}
               errorPedidos={errorPedidos}
               cerrarSesion={cerrarSesion}
+              actualizarPerfil={actualizarPerfilPropio}
             />
           }
         />
@@ -258,8 +339,12 @@ useEffect(() => {
                 productos={productos}
                 setProductos={setProductos}
                 usuarios={usuarios}
+                setUsuarios={setUsuarios}
+                errorUsuarios={errorUsuarios}
                 ordenes={ordenes}
                 usuarioActual={usuarioActual}
+                onCambiarEstadoPedido={cambiarEstadoPedido}
+                onRecargarPedidos={recargarPedidos}
               />
             ) : (
               <Navigate to="/login" replace />

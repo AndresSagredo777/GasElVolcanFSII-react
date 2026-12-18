@@ -1,8 +1,48 @@
 import { useState } from 'react';
 import { formatearPrecio } from '../../utils/precio';
 
-function AdminOrdenes({ ordenes = [] }) {
+const ESTADOS_SIGUIENTES = {
+  RECIBIDO: ['PREPARANDO', 'CANCELADO'],
+  PREPARANDO: ['DESPACHADO', 'CANCELADO'],
+  DESPACHADO: ['ENTREGADO'],
+  ENTREGADO: [],
+  CANCELADO: [],
+};
+
+function opcionesEstado(orden) {
+  return (ESTADOS_SIGUIENTES[orden?.estado] || []).filter(
+    (estado) => !(orden?.pagado && estado === 'CANCELADO')
+  );
+}
+
+function AdminOrdenes({ ordenes = [], onCambiarEstado }) {
   const [ordenSeleccionada, setOrdenSeleccionada] = useState(null);
+  const [estadoNuevo, setEstadoNuevo] = useState('');
+  const [actualizandoEstado, setActualizandoEstado] = useState(false);
+  const [errorEstado, setErrorEstado] = useState('');
+
+  const seleccionarOrden = (orden) => {
+    setOrdenSeleccionada(orden);
+    setEstadoNuevo(opcionesEstado(orden)[0] || '');
+    setErrorEstado('');
+  };
+
+  const actualizarEstado = async () => {
+    if (!onCambiarEstado || !estadoNuevo) return;
+    setActualizandoEstado(true);
+    setErrorEstado('');
+    try {
+      const actualizado = await onCambiarEstado(ordenSeleccionada.id, estadoNuevo);
+      setOrdenSeleccionada(actualizado);
+      setEstadoNuevo(opcionesEstado(actualizado)[0] || '');
+    } catch (err) {
+      setErrorEstado(err.message || 'No se pudo actualizar el estado.');
+    } finally {
+      setActualizandoEstado(false);
+    }
+  };
+
+  const opciones = ordenSeleccionada ? opcionesEstado(ordenSeleccionada) : [];
 
   return (
     <section style={{ background: '#fff', padding: '1.5rem', borderRadius: '10px', border: '1px solid #e2e8f0', overflowX: 'auto' }}>
@@ -41,7 +81,7 @@ function AdminOrdenes({ ordenes = [] }) {
                 <td style={{ padding: '0.8rem', textAlign: 'center' }}>
                   <button
                     type="button"
-                    onClick={() => setOrdenSeleccionada(orden)}
+                    onClick={() => seleccionarOrden(orden)}
                     style={{ background: '#e2e8f0', border: 'none', padding: '0.4rem 0.8rem', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
                   >
                     👁️ Ver Detalle
@@ -66,7 +106,10 @@ function AdminOrdenes({ ordenes = [] }) {
               <p style={{ margin: '0.25rem 0' }}><strong>Cliente:</strong> {ordenSeleccionada.nombreDestinatario || ordenSeleccionada.cliente?.nombre}</p>
               <p style={{ margin: '0.25rem 0' }}><strong>Dirección:</strong> {ordenSeleccionada.direccion || [ordenSeleccionada.cliente?.direccion, ordenSeleccionada.cliente?.comuna].filter(Boolean).join(', ')}</p>
               <p style={{ margin: '0.25rem 0' }}><strong>Teléfono:</strong> {ordenSeleccionada.telefono || ordenSeleccionada.cliente?.telefono}</p>
-              <p style={{ margin: '0.25rem 0' }}><strong>Pago:</strong> No procesado por la aplicación</p>
+              <p style={{ margin: '0.25rem 0' }}><strong>Pago:</strong> {ordenSeleccionada.pagado ? 'Pagado' : 'Pendiente'}</p>
+              {ordenSeleccionada.referenciaPago && (
+                <p style={{ margin: '0.25rem 0' }}><strong>Referencia de pago:</strong> {ordenSeleccionada.referenciaPago}</p>
+              )}
             </div>
 
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem', marginBottom: '1rem' }}>
@@ -96,6 +139,41 @@ function AdminOrdenes({ ordenes = [] }) {
                 {formatearPrecio(ordenSeleccionada.total)}
               </span>
             </div>
+
+            {onCambiarEstado && (
+              <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0' }}>
+                {opciones.length === 0 ? (
+                  <p style={{ margin: 0, color: '#64748b' }}>No hay cambios de estado disponibles.</p>
+                ) : (
+                  <>
+                    <label htmlFor="estado-pedido" style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.4rem' }}>
+                      Cambiar estado
+                    </label>
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <select
+                        id="estado-pedido"
+                        value={estadoNuevo}
+                        onChange={(e) => setEstadoNuevo(e.target.value)}
+                        style={{ flex: 1, minWidth: '160px', padding: '0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                      >
+                        {opciones.map((estado) => (
+                          <option key={estado} value={estado}>{estado}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="boton"
+                        disabled={actualizandoEstado || !estadoNuevo}
+                        onClick={actualizarEstado}
+                      >
+                        {actualizandoEstado ? 'Actualizando...' : 'Actualizar estado'}
+                      </button>
+                    </div>
+                  </>
+                )}
+                {errorEstado && <p role="alert" style={{ color: '#b91c1c' }}>{errorEstado}</p>}
+              </div>
+            )}
           </div>
         </div>
       )}

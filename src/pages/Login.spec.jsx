@@ -45,7 +45,7 @@ describe('Login', () => {
   });
 
   it('muestra el mensaje de acceso rechazado cuando las credenciales no sirven', async () => {
-    const iniciarSesion = vi.fn(async () => ({ exito: false, mensaje: 'Credenciales incorrectas.' }));
+    const iniciarSesion = vi.fn(() => ({ exito: false, mensaje: 'Credenciales incorrectas.' }));
     renderLogin({ iniciarSesion });
     cambiarCampo('ejemplo@correo.cl', 'cliente@correo.cl');
     cambiarCampo('••••••••', 'clave123');
@@ -56,12 +56,11 @@ describe('Login', () => {
   });
 
   it('dirige al carrito al iniciar sesión correctamente', async () => {
-    const iniciarSesion = vi.fn(async () => ({ exito: true }));
+    const iniciarSesion = vi.fn(() => ({ exito: true }));
     renderLogin({ iniciarSesion });
     cambiarCampo('ejemplo@correo.cl', 'cliente@correo.cl');
     cambiarCampo('••••••••', 'clave123');
     fireEvent.submit(screen.getByRole('button', { name: 'Ingresar' }).closest('form'));
-
     await waitFor(() => {
       expect(screen.getByTestId('ruta-actual')).toHaveTextContent('/carrito');
     });
@@ -79,7 +78,7 @@ describe('Login', () => {
   });
 
   it('permite completar el registro y navega al carrito', async () => {
-    const registrarUsuario = vi.fn(async () => ({ exito: true }));
+    const registrarUsuario = vi.fn(() => ({ exito: true }));
     renderLogin({ registrarUsuario });
     fireEvent.click(screen.getByRole('button', { name: 'Crear Cuenta' }));
 
@@ -101,7 +100,7 @@ describe('Login', () => {
   });
 
   it('muestra el error entregado cuando el registro no se completa', async () => {
-    const registrarUsuario = vi.fn(async () => ({ exito: false, mensaje: 'El correo ya existe.' }));
+    const registrarUsuario = vi.fn(() => ({ exito: false, mensaje: 'El correo ya existe.' }));
     renderLogin({ registrarUsuario });
     fireEvent.click(screen.getByRole('button', { name: 'Crear Cuenta' }));
     cambiarCampo('Juan Pérez', 'Juan Pérez');

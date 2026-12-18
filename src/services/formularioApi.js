@@ -1,17 +1,25 @@
-const FORMULARIO_URL = import.meta.env.VITE_FORMULARIO_API_URL;
+import { API_URLS, solicitar } from './api';
 
-export async function enviarFormularioAPI(datos) {
-  const respuesta = await fetch(`${FORMULARIO_URL}/api/formularios`, {
+export function enviarMensajeAPI(mensaje) {
+  return solicitar(API_URLS.formulario, '/api/formularios', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(datos),
+    body: JSON.stringify({
+      nombre: mensaje.nombre,
+      email: mensaje.email,
+      asunto: mensaje.asunto || null,
+      mensaje: mensaje.mensaje,
+    }),
   });
+}
 
-  const resultado = await respuesta.json().catch(() => ({}));
+export function listarMensajesAPI() {
+  return solicitar(API_URLS.formulario, '/api/formularios');
+}
 
-  if (!respuesta.ok) {
-    throw new Error(resultado.error || `Error HTTP ${respuesta.status}`);
-  }
+export function marcarMensajeLeidoAPI(id) {
+  return solicitar(API_URLS.formulario, `/api/formularios/${id}/leido`, { method: 'PATCH' });
+}
 
-  return resultado;
+export function eliminarMensajeAPI(id) {
+  return solicitar(API_URLS.formulario, `/api/formularios/${id}`, { method: 'DELETE' });
 }
