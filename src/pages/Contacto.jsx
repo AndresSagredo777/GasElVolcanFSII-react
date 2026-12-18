@@ -1,14 +1,26 @@
 import { useState } from 'react';
+import { enviarFormularioAPI } from '../services/formularioApi';
 
 function Contacto() {
   const [form, setForm] = useState({ nombre: '', email: '', asunto: '', mensaje: '' });
   const [enviado, setEnviado] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (form.nombre && form.email && form.mensaje) {
+    setError('');
+    setEnviado(false);
+    setEnviando(true);
+
+    try {
+      await enviarFormularioAPI(form);
       setEnviado(true);
       setForm({ nombre: '', email: '', asunto: '', mensaje: '' });
+    } catch (err) {
+      setError(err.message || 'No se pudo enviar el mensaje. Intenta nuevamente.');
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -21,8 +33,17 @@ function Contacto() {
         </p>
 
         {enviado && (
-          <div className="alerta-error" style={{ backgroundColor: '#c6f6d5', color: '#22543d', borderLeftColor: '#38a169' }}>
-            El formulario se validó en esta demostración, pero el mensaje no se envió. Aún no hay un servicio de contacto conectado.
+          <div
+            className="alerta-error"
+            style={{ backgroundColor: '#c6f6d5', color: '#22543d', borderLeftColor: '#38a169' }}
+          >
+            ¡Mensaje enviado con éxito! Nuestro equipo te responderá a la brevedad.
+          </div>
+        )}
+
+        {error && (
+          <div className="alerta-error">
+            {error}
           </div>
         )}
 
@@ -67,12 +88,17 @@ function Contacto() {
               value={form.mensaje}
               onChange={(e) => setForm({ ...form, mensaje: e.target.value })}
               placeholder="Escribe tu mensaje aquí..."
-              style={{ padding: '0.7rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontFamily: 'inherit' }}
+              style={{
+                padding: '0.7rem',
+                borderRadius: '6px',
+                border: '1px solid #cbd5e1',
+                fontFamily: 'inherit',
+              }}
             />
           </div>
 
-          <button type="submit" className="boton btn-login-submit">
-            Validar Formulario
+          <button type="submit" className="boton btn-login-submit" disabled={enviando}>
+            {enviando ? 'Enviando...' : 'Enviar Mensaje'}
           </button>
         </form>
       </div>
