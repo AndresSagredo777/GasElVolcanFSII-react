@@ -1,6 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import AdminDashboard from './AdminDashboard';
+import * as catalogoApi from '../services/catalogoApi';
+
+vi.mock('../services/catalogoApi', () => ({
+  guardarProductoAPI: vi.fn(),
+  eliminarProductoAPI: vi.fn(),
+}));
 
 vi.mock('../services/catalogoApi', () => ({
   guardarProductoAPI: vi.fn(async (producto, id) => ({ id: id || 99, ...producto })),
@@ -114,6 +120,7 @@ describe('AdminDashboard - Control de Roles y CRUD', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ver Detalle/i }));
     expect(screen.getByText('Detalle de Pedido #20261234')).toBeInTheDocument();
   });
+
   it('permite navegar a Categorías y Reportes como Administrador', () => {
     render(
       <AdminDashboard

@@ -99,7 +99,12 @@ function Contacto({ enviarMensaje = enviarMensajeAPI }) {
               value={form.mensaje}
               onChange={handleChange}
               placeholder="Escribe tu mensaje aquí..."
-              style={{ padding: '0.7rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontFamily: 'inherit' }}
+              style={{
+                padding: '0.7rem',
+                borderRadius: '6px',
+                border: '1px solid #cbd5e1',
+                fontFamily: 'inherit',
+              }}
             />
           </div>
 

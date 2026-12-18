@@ -11,8 +11,9 @@ function RutaActual() {
 function renderLogin(props = {}) {
   return render(
     <MemoryRouter initialEntries={['/login']}>
-      <Login iniciarSesion={() => ({ exito: false, mensaje: 'Credenciales incorrectas.' })}
-        registrarUsuario={() => ({ exito: false, mensaje: 'No se pudo registrar.' })}
+      <Login
+        iniciarSesion={async () => ({ exito: false, mensaje: 'Credenciales incorrectas.' })}
+        registrarUsuario={async () => ({ exito: false, mensaje: 'No se pudo registrar.' })}
         usuarioActual={null}
         {...props}
       />
@@ -66,7 +67,7 @@ describe('Login', () => {
   });
 
   it('valida los datos del registro antes de llamar al callback', () => {
-    const registrarUsuario = vi.fn(() => ({ exito: true }));
+    const registrarUsuario = vi.fn(async () => ({ exito: true }));
     renderLogin({ registrarUsuario });
     fireEvent.click(screen.getByRole('button', { name: 'Crear Cuenta' }));
 

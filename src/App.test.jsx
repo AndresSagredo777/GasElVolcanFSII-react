@@ -8,6 +8,11 @@ import Login from './pages/Login';
 import Contacto from './pages/Contacto';
 import { productos } from './data/productos';
 import { crearProducto } from './utils/funcionesProductos';
+import * as formularioApi from './services/formularioApi';
+
+vi.mock('./services/formularioApi', () => ({
+  enviarFormularioAPI: vi.fn(),
+}));
 
 const renderConRouter = (componente) => {
   return render(<BrowserRouter>{componente}</BrowserRouter>);
